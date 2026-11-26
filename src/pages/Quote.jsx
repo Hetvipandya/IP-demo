@@ -1,8 +1,25 @@
 import React from "react";
-import { Phone, Shield, ChevronRight } from "lucide-react";
+import { Phone, Shield, ChevronRight, PhoneCall } from "lucide-react";
 import Footer from "../components/Footer";
 
 const Quote = () => {
+  const handleQuoteSubmit = (event) => {
+    event.preventDefault();
+
+    const formData = new FormData(event.currentTarget);
+    const message = [
+      "Hi, I would like to request an insurance quote.",
+      `Full Name: ${formData.get("fullName") || "Not provided"}`,
+      `Phone Number: ${formData.get("phone") || "Not provided"}`,
+      `Email Address: ${formData.get("email") || "Not provided"}`,
+      `Insurance Type: ${formData.get("insuranceType") || "Not specified"}`,
+      `Message: ${formData.get("message") || "Not provided"}`,
+    ].join("\n");
+
+    const whatsappUrl = `https://wa.me/919904401900?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div className="min-h-screen flex flex-col font-sans">
 
@@ -59,15 +76,17 @@ const Quote = () => {
               <div className="w-16 h-1 bg-gradient-to-r from-red-600 to-blue-600 mx-auto mt-3 rounded-full"></div>
             </div>
 
-            <form className="space-y-4">
+            <form className="space-y-4" onSubmit={handleQuoteSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <input
                   type="text"
+                  name="fullName"
                   placeholder="Full Name"
                   className="w-full p-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition"
                 />
                 <input
                   type="tel"
+                  name="phone"
                   placeholder="Phone Number"
                   className="w-full p-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition"
                 />
@@ -76,10 +95,11 @@ const Quote = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <input
                   type="email"
+                  name="email"
                   placeholder="Email Address"
                   className="w-full p-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition"
                 />
-                <select className="w-full p-3 border border-gray-200 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition">
+                <select name="insuranceType" className="w-full p-3 border border-gray-200 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition">
                   <option value="">Select Insurance Type</option>
                   <option>Health Insurance</option>
                   <option>Motor Insurance</option>
@@ -90,6 +110,7 @@ const Quote = () => {
               </div>
 
               <textarea
+                name="message"
                 placeholder="Your Message"
                 rows="4"
                 className="w-full p-3 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition resize-none"
@@ -115,6 +136,17 @@ const Quote = () => {
       <div className="w-full mt-auto">
         <Footer />
       </div>
+
+      {/* WHATSAPP FLOATING BUTTON */}
+      <a
+        href="https://wa.me/918238311555"
+        className="fixed bottom-6 right-6 bg-green-500 p-4 rounded-full shadow-xl hover:scale-110 transition duration-300 z-50"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Chat with us on WhatsApp"
+      >
+        <PhoneCall className="text-white w-5 h-5" />
+      </a>
 
     </div>
   );

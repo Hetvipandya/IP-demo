@@ -145,6 +145,84 @@ const stats = [
   { number: "1 Crore+", label: "POLICIES SOLD", icon: FileCheck },
 ];
 
+const insuranceBasics = [
+  { term: "Premium", explanation: "The amount you pay to keep your policy active." },
+  { term: "Sum insured", explanation: "The maximum amount your insurer may pay for a covered claim." },
+  { term: "Nominee", explanation: "The person who may receive the policy benefit if the policyholder passes away." },
+  { term: "Waiting period", explanation: "The time before certain illnesses or benefits become covered." },
+  { term: "Deductible / Co-pay", explanation: "The part of a claim you pay before or alongside your insurer." },
+  { term: "Cashless claim", explanation: "For eligible treatment, the insurer settles the bill with a network hospital." },
+  { term: "Grace period", explanation: "Extra time to pay a renewal premium and keep your policy from lapsing." },
+  { term: "Rider", explanation: "An optional add-on that extends your policy with extra benefits." },
+];
+
+const customerJourney = [
+  { title: "Understand your needs", description: "We listen to your family, income, health, and protection goals." },
+  { title: "Compare suitable plans", description: "We explain benefits, exclusions, and options to help you choose." },
+  { title: "Buy with confidence", description: "Get support with your application and policy documents." },
+  { title: "Help when you need it", description: "We provide renewal reminders and guidance during claims." },
+];
+
+const claimGuides = [
+  {
+    title: "Motor claim",
+    icon: Car,
+    steps: [
+      "Inform the insurer or us as soon as possible.",
+      "Take photos of the vehicle and accident scene.",
+      "File an FIR for theft, major accidents, or third-party injury or damage.",
+      "Wait for the survey before major repairs, unless the insurer allows them.",
+    ],
+    documents: [
+      "Policy copy, vehicle RC, and driving licence",
+      "Claim form and FIR, if applicable",
+      "Repair estimate and bills",
+    ],
+  },
+  {
+    title: "Health claim",
+    icon: Heart,
+    steps: [
+      "Cashless: show your health card at a network hospital and request pre-authorisation. For planned care, inform the insurer in advance; for emergencies, follow your policy's notification timeline.",
+      "Reimbursement: pay the bills, keep original documents, and submit your claim within the time limit in your policy.",
+    ],
+    documents: [
+      "Claim form, ID proof, and health card",
+      "Discharge summary, final bill, and payment receipts",
+      "Prescriptions and test reports",
+      "Bank details or cancelled cheque",
+    ],
+  },
+  {
+    title: "Life claim",
+    icon: Heart,
+    steps: [
+      "The nominee should inform the insurer as soon as possible.",
+      "Complete the claim form and submit the requested documents.",
+      "Respond promptly if the insurer asks for more details.",
+    ],
+    documents: [
+      "Original policy and claim form",
+      "Death certificate and nominee ID and bank proof",
+      "Medical records; FIR and post-mortem report for accidental or unnatural death, if applicable",
+    ],
+  },
+  {
+    title: "Home, fire, travel & business",
+    icon: Home,
+    steps: [
+      "Inform the insurer promptly and take reasonable steps to prevent further loss.",
+      "For theft or burglary, file an FIR; for fire, obtain the fire brigade report.",
+      "For baggage loss, get the airline's property irregularity report. Keep medical bills for travel claims.",
+    ],
+    documents: [
+      "Policy copy and claim form",
+      "List of damaged or lost items with proof of value",
+      "FIR or other relevant official report",
+    ],
+  },
+];
+
 const testimonials = [
   {
     name: "Priya Nair",
@@ -209,7 +287,7 @@ const steps = [
     title: "Stay Protected, Always",
     cta: "Claim Support",
     path: "/contact",
-    description: "From policy purchase to claim help, Griva Insurance Solutions stays with you at every step.",
+    description: "From policy purchase to claim help, Griva Insurance Solution stays with you at every step.",
     icon: Headphones
   },
 ];
@@ -497,12 +575,12 @@ const Index = () => {
         <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all duration-1000 ${visibleSections.steps ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
           }`}>
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-sm font-semibold text-red-600 uppercase tracking-wide">How Griva Insurance Solutions Works</span>
+            <span className="text-sm font-semibold text-red-600 uppercase tracking-wide">How Griva Insurance Solution Works</span>
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mt-3">
               Simple, transparent <span className="text-red-600">insurance support</span> for every need
             </h2>
             <p className="text-lg text-gray-600 mt-4">
-              Griva Insurance Solutions makes insurance easy by understanding your requirement, comparing the best options, and guiding you with reliable support.
+              Griva Insurance Solution makes insurance easy by understanding your requirement, comparing the best options, and guiding you with reliable support.
             </p>
           </div>
 
@@ -593,14 +671,16 @@ const Index = () => {
           <div className="space-y-5">
             <div className="rounded-[2rem] border border-gray-200 bg-white/80 p-4 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.25)] backdrop-blur-sm">
               <Swiper
+                className="partner-marquee"
                 modules={[Autoplay]}
                 spaceBetween={18}
                 loop={true}
+                speed={1800}
                 slidesPerView={2}
                 autoplay={{
-                  delay: 1800,
+                  delay: 0,
                   disableOnInteraction: false,
-                  reverseDirection: true,
+                  reverseDirection: false,
                 }}
                 breakpoints={{
                   640: { slidesPerView: 3 },
@@ -624,13 +704,16 @@ const Index = () => {
 
             <div className="rounded-[2rem] border border-gray-200 bg-white/80 p-4 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.25)] backdrop-blur-sm">
               <Swiper
+                className="partner-marquee"
                 modules={[Autoplay]}
                 spaceBetween={18}
                 loop={true}
+                speed={2000}
                 slidesPerView={2}
                 autoplay={{
-                  delay: 2000,
+                  delay: 0,
                   disableOnInteraction: false,
+                  reverseDirection: true,
                 }}
                 breakpoints={{
                   640: { slidesPerView: 3 },
@@ -656,7 +739,7 @@ const Index = () => {
       </section>
 
       {/* ========== ADVISOR SECTION ========== */}
-      <section className="py-20 bg-gradient-to-br from-blue-900 to-red-800 text-white">
+      <section className="py-20 bg-gradient-to-br from-blue-700 to-red-600 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
@@ -684,6 +767,88 @@ const Index = () => {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========== INSURANCE BASICS SECTION ========== */}
+      <section className="bg-gradient-to-br from-white via-red-50 to-blue-50 py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl border border-blue-100 bg-white/90 p-6 shadow-xl shadow-blue-900/5 sm:p-8 lg:p-10">
+            <div className="mb-8 max-w-2xl">
+              <span className="text-sm font-semibold uppercase tracking-wide text-red-600">Insurance basics</span>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">
+                Insurance, <span className="bg-gradient-to-r from-red-600 to-blue-600 bg-clip-text text-transparent">simply explained</span>
+              </h2>
+              <p className="mt-3 leading-relaxed text-gray-600">
+                A policy helps protect you from covered losses in return for a premium. Here are a few terms worth knowing.
+              </p>
+            </div>
+
+            <div className="grid gap-10 lg:grid-cols-[1.25fr_0.75fr]">
+              <div>
+                <h3 className="mb-3 text-lg font-bold text-gray-900">Common terms you should know</h3>
+                <dl className="grid gap-x-8 sm:grid-cols-2">
+                  {insuranceBasics.map(({ term, explanation }) => (
+                    <div key={term} className="border-b border-dashed border-blue-100 py-3">
+                      <dt className="text-sm font-bold text-[#213591]">{term}</dt>
+                      <dd className="mt-1 text-sm leading-relaxed text-gray-600">{explanation}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-lg font-bold text-gray-900">How we work with you</h3>
+                <ol className="space-y-3">
+                  {customerJourney.map(({ title, description }, index) => (
+                    <li key={title} className="flex gap-3 rounded-2xl bg-gradient-to-r from-blue-50 to-red-50 p-4">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#213591] text-sm font-bold text-white">
+                        {index + 1}
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold text-gray-900">{title}</h4>
+                        <p className="mt-1 text-sm leading-relaxed text-gray-600">{description}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ========== CLAIMS HELP SECTION ========== */}
+      <section className="bg-[#f5f8fc] py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 max-w-2xl">
+            <span className="text-sm font-semibold uppercase tracking-wide text-[#0b8793]">Claims help</span>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#172b55] sm:text-4xl">
+              What to do when you need to claim
+            </h2>
+            <p className="mt-3 leading-relaxed text-gray-600">
+              Claims are settled by the insurance company. We can help you with the steps and paperwork. Exact requirements and timelines are in your policy document.
+            </p>
+          </div>
+
+          <div className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {claimGuides.map(({ title, icon: Icon, steps: claimSteps, documents }) => (
+              <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-[#0b8793]">
+                  <Icon className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <h3 className="text-lg font-bold text-[#172b55]">{title}</h3>
+                <h4 className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-[#0b8793]">Steps</h4>
+                <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-gray-600">
+                  {claimSteps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+                <h4 className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-[#0b8793]">Usual documents</h4>
+                <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-gray-600">
+                  {documents.map((document) => <li key={document}>{document}</li>)}
+                </ul>
+              </article>
+            ))}
           </div>
         </div>
       </section>

@@ -20,6 +20,8 @@ const PendingApplications = () => {
   const [loading, setLoading] = useState(true);
   const [loadingApplicationId, setLoadingApplicationId] = useState(null);
   const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
   const [executives, setExecutives] = useState([]);
   const [teamLeaders, setTeamLeaders] = useState([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -244,16 +246,43 @@ const PendingApplications = () => {
            matchesExecutive && matchesDateRange;
   });
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredApplications.length / pageSize)
+  );
+  const firstVisibleRow =
+    filteredApplications.length === 0
+      ? 0
+      : (currentPage - 1) * pageSize + 1;
+  const lastVisibleRow = Math.min(
+    currentPage * pageSize,
+    filteredApplications.length
+  );
+  const paginatedApplications = filteredApplications.slice(
+    firstVisibleRow - 1,
+    firstVisibleRow - 1 + pageSize
+  );
+
+  const updateSearch = (value) => {
+    setSearch(value);
+    setCurrentPage(1);
+  };
+
+  const updateFilters = (nextFilters) => {
+    setFilters(nextFilters);
+    setCurrentPage(1);
+  };
+
   // Clear all filters
   const clearFilters = () => {
-    setFilters({
+    updateFilters({
       status: "",
       type: "",
       executiveId: "",
       fromDate: "",
       toDate: ""
     });
-    setSearch("");
+    updateSearch("");
   };
 
   // Count active filters
@@ -297,7 +326,7 @@ const PendingApplications = () => {
               className="p-2 outline-none w-64"
               placeholder="Search..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => updateSearch(e.target.value)}
             />
           </div>
 
@@ -342,7 +371,7 @@ const PendingApplications = () => {
               <select
                 className="w-full border rounded p-2"
                 value={filters.status}
-                onChange={(e) => setFilters({...filters, status: e.target.value})}
+                onChange={(e) => updateFilters({...filters, status: e.target.value})}
               >
                 <option value="">All Status</option>
                 {getUniqueStatuses().map(status => (
@@ -357,7 +386,7 @@ const PendingApplications = () => {
               <select
                 className="w-full border rounded p-2"
                 value={filters.type}
-                onChange={(e) => setFilters({...filters, type: e.target.value})}
+                onChange={(e) => updateFilters({...filters, type: e.target.value})}
               >
                 <option value="">All Types</option>
                 {getUniqueTypes().map(type => (
@@ -372,7 +401,7 @@ const PendingApplications = () => {
               <select
                 className="w-full border rounded p-2"
                 value={filters.executiveId}
-                onChange={(e) => setFilters({...filters, executiveId: e.target.value})}
+                onChange={(e) => updateFilters({...filters, executiveId: e.target.value})}
               >
                 <option value="">All Executives</option>
                 <option value="unassigned">⚠️ Not Assigned</option>
@@ -389,7 +418,7 @@ const PendingApplications = () => {
                 type="date"
                 className="w-full border rounded p-2"
                 value={filters.fromDate}
-                onChange={(e) => setFilters({...filters, fromDate: e.target.value})}
+                onChange={(e) => updateFilters({...filters, fromDate: e.target.value})}
               />
             </div>
 
@@ -400,7 +429,7 @@ const PendingApplications = () => {
                 type="date"
                 className="w-full border rounded p-2"
                 value={filters.toDate}
-                onChange={(e) => setFilters({...filters, toDate: e.target.value})}
+                onChange={(e) => updateFilters({...filters, toDate: e.target.value})}
               />
             </div>
           </div>
@@ -412,37 +441,37 @@ const PendingApplications = () => {
                 {search && (
                   <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Search: {search}
-                    <X size={12} className="cursor-pointer" onClick={() => setSearch("")} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateSearch("")} />
                   </span>
                 )}
                 {filters.status && (
                   <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Status: {filters.status}
-                    <X size={12} className="cursor-pointer" onClick={() => setFilters({...filters, status: ""})} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateFilters({...filters, status: ""})} />
                   </span>
                 )}
                 {filters.type && (
                   <span className="bg-purple-100 text-purple-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Type: {filters.type}
-                    <X size={12} className="cursor-pointer" onClick={() => setFilters({...filters, type: ""})} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateFilters({...filters, type: ""})} />
                   </span>
                 )}
                 {filters.executiveId === "unassigned" && (
                   <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Executive: Not Assigned
-                    <X size={12} className="cursor-pointer" onClick={() => setFilters({...filters, executiveId: ""})} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateFilters({...filters, executiveId: ""})} />
                   </span>
                 )}
                 {filters.executiveId && filters.executiveId !== "unassigned" && (
                   <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Executive: {executives.find(e => e._id === filters.executiveId)?.Name}
-                    <X size={12} className="cursor-pointer" onClick={() => setFilters({...filters, executiveId: ""})} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateFilters({...filters, executiveId: ""})} />
                   </span>
                 )}
                 {(filters.fromDate || filters.toDate) && (
                   <span className="bg-indigo-100 text-indigo-800 px-2 py-1 rounded text-sm flex items-center gap-1">
                     Date: {formatDate(filters.fromDate) || "Any"} to {formatDate(filters.toDate) || "Any"}
-                    <X size={12} className="cursor-pointer" onClick={() => setFilters({...filters, fromDate: "", toDate: ""})} />
+                    <X size={12} className="cursor-pointer" onClick={() => updateFilters({...filters, fromDate: "", toDate: ""})} />
                   </span>
                 )}
               </div>
@@ -452,8 +481,30 @@ const PendingApplications = () => {
       )}
 
       {/* RESULTS SUMMARY */}
-      <div className="mb-4 text-sm text-gray-600">
-        Showing {filteredApplications.length} of {applications.length} applications
+      <div className="mb-4 flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          Showing <span className="font-semibold text-gray-900">{firstVisibleRow}–{lastVisibleRow}</span> of{" "}
+          <span className="font-semibold text-gray-900">{filteredApplications.length}</span> filtered applications
+          <span className="ml-1 text-gray-500">({applications.length} total)</span>
+        </p>
+
+        <label className="flex items-center gap-2 font-medium text-gray-700">
+          Rows per page
+          <select
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setCurrentPage(1);
+            }}
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          >
+            {[10, 25, 50, 100].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {/* TABLE */}
@@ -487,7 +538,7 @@ const PendingApplications = () => {
                 </td>
               </tr>
             ) : (
-              filteredApplications.map((app) => (
+              paginatedApplications.map((app) => (
                 <tr key={app._id} className="border-t hover:bg-gray-50">
                   <td className="p-3 font-semibold">{app.carNo}</td>
                   <td className="p-3">{app.user?.fullName}</td>
@@ -578,6 +629,33 @@ const PendingApplications = () => {
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3 rounded bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-gray-600">
+          Page <span className="font-semibold text-gray-900">{currentPage}</span> of{" "}
+          <span className="font-semibold text-gray-900">{totalPages}</span>
+        </p>
+        <nav className="flex flex-wrap items-center gap-2" aria-label="Applications pagination">
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={currentPage === 1 || filteredApplications.length === 0}
+            className="rounded border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+            disabled={
+              currentPage === totalPages || filteredApplications.length === 0
+            }
+            className="rounded border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Next
+          </button>
+        </nav>
       </div>
 
       {/* ASSIGN CONFIRM MODAL */}

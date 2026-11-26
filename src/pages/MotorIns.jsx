@@ -236,38 +236,6 @@ const MotorIns = () => {
                 </div>
               </div>
 
-              {/* Redesigned Comments Section Wrapper */}
-              <section className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-100 shadow-sm">
-                <h3 className="text-xl font-bold mb-6 text-slate-900">Leave A Comment</h3>
-                <form className="space-y-5">
-                  <div className="w-full">
-                    <textarea 
-                      placeholder="Write your thoughts here..." 
-                      className="w-full h-40 p-4 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-red-500/10 focus:border-red-500 outline-none text-slate-700 transition-all placeholder:text-slate-400 text-sm"
-                    ></textarea>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <input 
-                      type="text" 
-                      placeholder="Name*" 
-                      className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-red-500/10 focus:border-red-500 outline-none text-slate-700 transition-all placeholder:text-slate-400 text-sm"
-                      required
-                    />
-                    <input 
-                      type="email" 
-                      placeholder="Email*" 
-                      className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-4 focus:ring-red-500/10 focus:border-red-500 outline-none text-slate-700 transition-all placeholder:text-slate-400 text-sm"
-                      required
-                    />
-                  </div>
-                  <button 
-                    type="submit" 
-                    className="mt-4 px-6 py-3 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-bold rounded-xl shadow-md shadow-red-500/10 hover:shadow-lg transition-all active:scale-[0.99] uppercase text-xs tracking-wider"
-                  >
-                    Post Comment
-                  </button>
-                </form>
-              </section>  
             </main>
 
             {/* 📜 RIGHT SIDE: Scrollable Sidebar */}

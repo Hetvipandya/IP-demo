@@ -19,3 +19,7 @@ body {
 #root {
   min-height: 100vh;
 }
+
+.partner-marquee .swiper-wrapper {
+  transition-timing-function: linear !important;
+}

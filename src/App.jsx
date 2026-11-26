@@ -16,6 +16,8 @@ import TravelIns from "./pages/TravelIns";
 import LiabilityIns from "./pages/LiabilityIns";
 import MotorIns from "./pages/MotorIns";
 import HealthIns from "./pages/HealthIns";
+import TermsAndConditions from "./pages/Terms & Conditions";
+import PrivacyPolicy from "./pages/Privacy Policy";
 
 
 // Components
@@ -207,6 +209,8 @@ const App = () => {
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/quote" element={<Quote />} />
+          <Route path="/terms" element={<TermsAndConditions />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
 
           {/* INSURANCE */}
           <Route path="/property-insurance" element={<PropertyIns />} />

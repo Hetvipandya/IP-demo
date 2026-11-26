@@ -21,7 +21,42 @@ import {
   TrendingUp,
   AlertCircle,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
 import ApplicationDetail from "./applicationDetail";
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  "https://insurance-backend-eufn.onrender.com";
+
+const readApiResponse = async (response) => {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    return response.json();
+  }
+
+  const responseText = await response.text();
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new Error(
+        "The assignment API route was not found. The backend must provide PUT /api/application/assign-teamleader/:applicationId."
+      );
+    }
+
+    throw new Error(
+      `The server returned HTTP ${response.status}${responseText ? `: ${responseText.slice(0, 160)}` : "."}`
+    );
+  }
+
+  if (responseText) {
+    throw new Error("The server returned an unexpected non-JSON response.");
+  }
+
+  return {};
+};
+
+const normalizeApplicationStatus = (status) =>
+  String(status || "pending").trim().toLowerCase();
 
 const AdminHome = () => {
   const navigate = useNavigate();
@@ -121,6 +156,11 @@ const AdminHome = () => {
 
     try {
       const { applicationId, executiveId, role } = assignModal;
+      const assigneeLabel = role === "teamLeader" ? "team leader" : "executive";
+
+      if (!applicationId || !executiveId) {
+        throw new Error(`Select a ${assigneeLabel} before assigning.`);
+      }
 
       const token =
         localStorage.getItem("adminToken") ||
@@ -128,8 +168,8 @@ const AdminHome = () => {
 
       const endpoint =
         role === "teamLeader"
-          ? `https://insurance-backend-eufn.onrender.com/api/application/assign-teamleader/${applicationId}`
-          : `https://insurance-backend-eufn.onrender.com/api/application/assign-executive/${applicationId}`;
+          ? `${API_BASE}/api/application/assign-teamleader/${applicationId}`
+          : `${API_BASE}/api/application/assign-executive/${applicationId}`;
 
       const body =
         role === "teamLeader"
@@ -145,47 +185,57 @@ const AdminHome = () => {
         body: JSON.stringify(body),
       });
 
-      const data = await res.json();
+      const data = await readApiResponse(res);
 
-      console.log("ASSIGN TL RESPONSE:", data);
-
-      if (res.ok) {
-        setApplications((prev) =>
-          prev.map((app) =>
-            app._id === applicationId
-              ? {
-                  ...app,
-                  ...(role === "teamLeader"
-                    ? {
-                        teamLeader:
-                          data?.data?.teamLeader ||
-                          data.teamLeader || {
-                            _id: executiveId,
-                          },
-                      }
-                    : {
-                        executive:
-                          data?.data?.executive ||
-                          data.executive || {
-                            _id: executiveId,
-                          },
-                      }),
-                }
-              : app
-          )
-        );
-
-        setAssignModal({
-          open: false,
-          applicationId: null,
-          executiveId: null,
-          role: null,
-        });
-      } else {
-        alert(data.message || `Failed to assign ${role}`);
+      if (!res.ok) {
+        throw new Error(data?.message || `Failed to assign ${assigneeLabel}.`);
       }
+
+      setApplications((prev) =>
+        prev.map((app) =>
+          app._id === applicationId
+            ? {
+                ...app,
+                ...(role === "teamLeader"
+                  ? {
+                      teamLeader:
+                        data?.data?.teamLeader ||
+                        data.teamLeader || {
+                          _id: executiveId,
+                          Name:
+                            teamLeaders.find((leader) => leader._id === executiveId)
+                              ?.Name ||
+                            teamLeaders.find((leader) => leader._id === executiveId)
+                              ?.name,
+                        },
+                    }
+                  : {
+                      executive:
+                        data?.data?.executive ||
+                        data.executive || {
+                          _id: executiveId,
+                          Name:
+                            executives.find((item) => item._id === executiveId)
+                              ?.Name ||
+                            executives.find((item) => item._id === executiveId)
+                              ?.name,
+                        },
+                    }),
+              }
+            : app
+        )
+      );
+
+      setAssignModal({
+        open: false,
+        applicationId: null,
+        executiveId: null,
+        role: null,
+      });
+      toast.success(`${assigneeLabel} assigned successfully.`);
     } catch (err) {
-      console.error("Assign TL error:", err);
+      console.error("Assignment error:", err);
+      toast.error(err.message || "Assignment failed.");
     } finally {
       setAssignLoading(false);
     }
@@ -372,16 +422,15 @@ const AdminHome = () => {
 
   const stats = useMemo(() => {
     const pending = applications.filter(
-      (app) =>
-        (app.status || "pending") === "pending"
+      (app) => normalizeApplicationStatus(app.status) === "pending"
     ).length;
 
     const approved = applications.filter(
-      (app) => app.status === "approved"
+      (app) => normalizeApplicationStatus(app.status) === "approved"
     ).length;
 
     const rejected = applications.filter(
-      (app) => app.status === "rejected"
+      (app) => normalizeApplicationStatus(app.status) === "rejected"
     ).length;
 
     const approvedDealers = dealers.filter(
@@ -399,9 +448,12 @@ const AdminHome = () => {
     };
   }, [applications, dealers]);
 
-  const latestApplications = useMemo(
+  const pendingApplications = useMemo(
     () =>
       [...applications]
+        .filter(
+          (app) => normalizeApplicationStatus(app.status) === "pending"
+        )
         .sort(
           (a, b) =>
             new Date(b.createdAt || 0) -
@@ -419,25 +471,27 @@ const AdminHome = () => {
     stats.approved + stats.rejected;
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+    <div className="mx-auto min-h-screen max-w-[1600px] bg-slate-50/80 p-4 sm:p-6 lg:p-8">
 
       {/* ================= ASSIGN MODAL ================= */}
       {assignModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-lg p-6 w-full max-w-md mx-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm">
+          <div className="mx-4 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-7">
 
             <div className="text-center">
 
-              <div className="mx-auto flex items-center justify-center h-11 w-11 rounded-lg bg-blue-50 border border-blue-100 mb-4">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50">
                 <UserCog className="h-5 w-5 text-blue-600" />
               </div>
 
-              <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                Assign Executive
+              <h3 className="mb-2 text-lg font-semibold text-slate-900">
+                Assign {assignModal.role === "teamLeader" ? "Team Leader" : "Executive"}
               </h3>
 
-              <p className="text-sm text-slate-500 mb-6">
-                Are you sure you want to assign this executive to the application?
+              <p className="mb-6 text-sm leading-6 text-slate-500">
+                Are you sure you want to assign this{" "}
+                {assignModal.role === "teamLeader" ? "team leader" : "executive"} to
+                the application?
               </p>
 
               <div className="flex gap-3">
@@ -445,7 +499,7 @@ const AdminHome = () => {
                 <button
                   onClick={confirmAssignExecutive}
                   disabled={assignLoading}
-                  className="flex-1 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
                 >
                   {assignLoading
                     ? "Assigning..."
@@ -461,7 +515,7 @@ const AdminHome = () => {
                       role: null,
                     })
                   }
-                  className="flex-1 px-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                  className="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                 >
                   Cancel
                 </button>
@@ -473,9 +527,20 @@ const AdminHome = () => {
       )}
 
       {/* ================= HEADER ================= */}
-      <div className="mb-6">
+      <div className="mb-8">
 
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">
+              Overview
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Admin Dashboard
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-500">
+              A clear overview of policies, dealers, and review activity.
+            </p>
+          </div>
 
           <button
             onClick={() => {
@@ -484,7 +549,7 @@ const AdminHome = () => {
               fetchExecutives();
               fetchTeamLeaders();
             }}
-            className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:shadow"
           >
             Refresh
           </button>
@@ -492,7 +557,7 @@ const AdminHome = () => {
         </div>
 
         {/* ================= STATS ================= */}
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gap-5 lg:grid-cols-4">
 
           <StatCard
             label="TOTAL LEADS"
@@ -534,19 +599,19 @@ const AdminHome = () => {
         </div>
 
         {/* ================= STATUS ================= */}
-        <div className="mt-5 bg-white rounded-xl border border-slate-200 p-4">
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
 
-          <h3 className="text-sm font-semibold text-slate-800 mb-3">
+          <h3 className="mb-4 text-sm font-semibold text-slate-800">
             Leads by Status
           </h3>
 
           <div className="flex flex-wrap gap-2">
 
-            <span className="px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-100 rounded-lg text-xs font-semibold">
+            <span className="rounded-full border border-amber-100 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
               Pending: {stats.pending}
             </span>
 
-            <span className="px-3 py-1.5 bg-sky-50 text-sky-700 border border-sky-100 rounded-lg text-xs font-semibold">
+            <span className="rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700">
               Processing:{" "}
               {Math.max(
                 0,
@@ -557,11 +622,11 @@ const AdminHome = () => {
               )}
             </span>
 
-            <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-lg text-xs font-semibold">
+            <span className="rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
               Success: {stats.approved}
             </span>
 
-            <span className="px-3 py-1.5 bg-red-50 text-red-700 border border-red-100 rounded-lg text-xs font-semibold">
+            <span className="rounded-full border border-red-100 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
               Lost: {stats.rejected}
             </span>
 
@@ -571,47 +636,51 @@ const AdminHome = () => {
       </div>
 
       {/* ================= MAIN GRID ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 gap-5 xl:gap-6 lg:grid-cols-3">
 
         {/* ================= APPLICATIONS ================= */}
         <div className="lg:col-span-2">
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
 
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">
 
               <div className="flex items-center gap-3">
 
-                <div className="p-2 bg-slate-100 rounded-lg">
+                <div className="rounded-xl bg-blue-50 p-2.5">
                   <FileText className="h-5 w-5 text-blue-600" />
                 </div>
 
                 <div>
-                  <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Queue
                   </p>
 
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Latest Policy Files
+                  <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
+                    Pending Policies
                   </h2>
                 </div>
+
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
+                  {stats.pending} waiting
+                </span>
 
               </div>
 
               <Link
                 to="/admin/pending-applications"
-                className="flex items-center gap-2 px-3 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition"
+                className="flex shrink-0 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 hover:shadow"
               >
-                Open Queue
+                Review Queue
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
 
             </div>
 
-            <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+            <div className="max-h-[600px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden">
 
               {loading ? (
-                <div className="p-8 text-center">
+                <div className="p-10 text-center">
 
                   <div className="inline-block animate-spin rounded-full h-7 w-7 border-b-2 border-slate-700" />
 
@@ -620,9 +689,9 @@ const AdminHome = () => {
                   </p>
 
                 </div>
-              ) : latestApplications.length > 0 ? (
+              ) : pendingApplications.length > 0 ? (
 
-                latestApplications.map((app) => (
+                pendingApplications.map((app) => (
                   <ApplicationRow
                     key={app._id}
                     app={app}
@@ -644,8 +713,8 @@ const AdminHome = () => {
               ) : (
 
                 <EmptyState
-                  title="No applications found"
-                  subtitle="New policy files will appear here once dealers submit them."
+                  title="No pending policies"
+                  subtitle="New policies waiting for review will appear here."
                 />
 
               )}
@@ -658,46 +727,46 @@ const AdminHome = () => {
         <div className="space-y-5">
 
           {/* Dealer Approval */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-            <div className="px-5 py-4 border-b border-slate-200">
+            <div className="border-b border-slate-200 px-5 py-5">
 
               <div className="flex items-center gap-3 mb-2">
 
-                <div className="p-2 bg-slate-100 rounded-lg">
+                <div className="rounded-xl bg-purple-50 p-2.5">
                   <ShieldCheck className="h-5 w-5 text-purple-600" />
                 </div>
 
                 <div>
-                  <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                     Control
                   </p>
 
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
                     Approval Desk
                   </h2>
                 </div>
 
               </div>
 
-              <div className="grid grid-cols-2 gap-3 mt-3">
+              <div className="mt-4 grid grid-cols-2 gap-3">
 
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-semibold">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-semibold text-slate-500">
                     Pending
                   </p>
 
-                  <p className="text-xl font-bold text-slate-900">
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
                     {stats.pendingDealers}
                   </p>
                 </div>
 
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-semibold">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-semibold text-slate-500">
                     Approved
                   </p>
 
-                  <p className="text-xl font-bold text-slate-900">
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
                     {stats.approvedDealers}
                   </p>
                 </div>
@@ -705,7 +774,7 @@ const AdminHome = () => {
               </div>
             </div>
 
-            <div className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto">
+            <div className="max-h-[400px] divide-y divide-slate-100 overflow-y-auto">
 
               {waitingDealers.length > 0 ? (
 
@@ -730,11 +799,11 @@ const AdminHome = () => {
 
             </div>
 
-            <div className="px-5 py-4 border-t border-slate-200">
+            <div className="border-t border-slate-200 px-5 py-4">
 
               <Link
                 to="/admin/dealer-management"
-                className="flex items-center justify-center gap-2 w-full px-4 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 Manage All Dealers
                 <ChevronRight className="h-4 w-4" />
@@ -745,27 +814,27 @@ const AdminHome = () => {
           </div>
 
           {/* Admin Priorities */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
 
             <div className="flex items-center gap-3 mb-4">
 
-              <div className="p-2 bg-slate-100 rounded-lg">
+              <div className="rounded-xl bg-blue-50 p-2.5">
                 <Activity className="h-5 w-5 text-blue-600" />
               </div>
 
               <div>
-                <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                   Summary
                 </p>
 
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 sm:text-lg">
                   Admin Priorities
                 </h3>
               </div>
 
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-3">
 
               <PriorityItem
                 label="Policy files waiting"
@@ -809,22 +878,22 @@ const StatCard = ({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 hover:border-slate-300 transition">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md sm:p-6">
 
       <div className="flex items-center justify-between">
 
         <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
             {label}
           </p>
 
-          <p className="text-2xl font-bold text-slate-900 mt-2">
+          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
             {value}
           </p>
         </div>
 
         <div
-          className={`p-2.5 rounded-lg ${colors[color]}`}
+          className={`rounded-xl p-3 ${colors[color]}`}
         >
           {icon}
         </div>
@@ -844,77 +913,54 @@ const ApplicationRow = ({
   onViewDetails,
   onAssignExecutive,
 }) => {
-
-  const statusColors = {
-    pending:
-      "bg-amber-100 text-amber-700",
-    approved:
-      "bg-emerald-100 text-emerald-700",
-    rejected:
-      "bg-red-100 text-red-700",
-  };
-
-  const status = app.status || "pending";
+  const status = normalizeApplicationStatus(app.status);
 
   return (
-    <div className="p-5 hover:bg-slate-50 transition">
-
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-
-        <div className="flex-1">
-
-          <div className="flex items-center gap-2.5 mb-2">
-
-            <Car className="h-5 w-5 text-slate-400" />
-
-            <h4 className="font-semibold text-slate-900">
-              {app.carNo || "Unknown Vehicle"}
-            </h4>
-
-            <span
-              className={`px-2 py-1 rounded-full text-[11px] font-semibold ${
-                statusColors[status]
-              }`}
-            >
-              {status}
-            </span>
-
+    <article className="min-w-0 p-4 transition-colors hover:bg-blue-50/30 sm:p-5">
+      <div className="space-y-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 shrink-0 rounded-xl bg-blue-50 p-2.5">
+            <Car className="h-5 w-5 text-blue-600" />
           </div>
 
-          <div className="flex flex-wrap gap-4 text-sm text-slate-600">
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <h4 className="break-words font-semibold text-slate-900">
+                {app.carNo || "Unknown Vehicle"}
+              </h4>
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold capitalize text-amber-800 ring-1 ring-inset ring-amber-200">
+                {status}
+              </span>
+            </div>
 
-            <span className="flex items-center gap-1">
-              <Users className="h-4 w-4" />
-              {app.user?.fullName ||
-                "Dealer not available"}
-            </span>
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm text-slate-600 sm:grid-cols-2 xl:grid-cols-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <Users className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">
+                  {app.user?.fullName || "Dealer not available"}
+                </span>
+              </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Activity className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">Type: {app.tp || "N/A"}</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+                {app.createdAt
+                  ? new Date(app.createdAt).toLocaleDateString()
+                  : "Date unavailable"}
+              </span>
+            </div>
 
-            <span className="flex items-center gap-1">
-              <Activity className="h-4 w-4" />
-              Type: {app.tp || "N/A"}
-            </span>
-
-            <span className="flex items-center gap-1">
-              <Calendar className="h-4 w-4" />
-              {app.createdAt
-                ? new Date(
-                    app.createdAt
-                  ).toLocaleDateString()
-                : "N/A"}
-            </span>
-
+            {app.otherDetails && (
+              <p className="mt-3 break-words text-sm leading-5 text-slate-500 line-clamp-2">
+                {app.otherDetails}
+              </p>
+            )}
           </div>
-
-          {app.otherDetails && (
-            <p className="mt-2 text-sm text-slate-500 line-clamp-2">
-              {app.otherDetails}
-            </p>
-          )}
-
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2">
-
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <select
             value={app.teamLeader?._id || ""}
             onChange={(e) => {
@@ -926,7 +972,8 @@ const ApplicationRow = ({
                 );
               }
             }}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+            aria-label={`Assign team leader for ${app.carNo || "this policy"}`}
+            className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm transition focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="">
               Assign TL
@@ -937,7 +984,7 @@ const ApplicationRow = ({
                 key={tl._id}
                 value={tl._id}
               >
-                {tl.Name}
+                {tl.Name || tl.name || "Team Leader"}
               </option>
             ))}
           </select>
@@ -953,7 +1000,8 @@ const ApplicationRow = ({
                 );
               }
             }}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+            aria-label={`Assign executive for ${app.carNo || "this policy"}`}
+            className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm transition focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-100"
           >
             <option value="">
               Assign Executive
@@ -964,7 +1012,7 @@ const ApplicationRow = ({
                 key={executive._id}
                 value={executive._id}
               >
-                {executive.Name}
+                {executive.Name || executive.name || "Executive"}
               </option>
             ))}
           </select>
@@ -974,7 +1022,7 @@ const ApplicationRow = ({
               onViewDetails(app._id)
             }
             disabled={isLoading}
-            className="flex items-center justify-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition disabled:opacity-50"
+            className="flex min-w-0 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 hover:shadow disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Eye className="h-4 w-4" />
 
@@ -984,9 +1032,8 @@ const ApplicationRow = ({
           </button>
 
         </div>
-
       </div>
-    </div>
+    </article>
   );
 };
 
@@ -998,43 +1045,45 @@ const DealerCard = ({
   onDelete,
 }) => (
 
-  <div className="p-4 hover:bg-slate-50 transition">
+  <div className="p-5 transition-colors hover:bg-slate-50">
 
-    <div className="flex items-start justify-between">
+    <div className="flex items-start justify-between gap-3">
 
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
 
-        <div className="flex items-center gap-2 mb-1">
+        <div className="mb-2 flex items-center gap-2">
 
-          <Building2 className="h-4 w-4 text-slate-400" />
+          <span className="rounded-lg bg-purple-50 p-2">
+            <Building2 className="h-4 w-4 text-purple-600" />
+          </span>
 
-          <h4 className="font-medium text-slate-900">
+          <h4 className="truncate font-semibold text-slate-900">
             {dealer.fullName || "Dealer"}
           </h4>
 
         </div>
 
-        <p className="flex items-center gap-1 text-sm text-slate-600">
-          <Mail className="h-3 w-3" />
+        <p className="flex items-center gap-2 truncate text-sm text-slate-600">
+          <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           {dealer.emailId ||
             "Email not available"}
         </p>
 
       </div>
 
-      <span className="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-100 rounded-full text-[11px] font-semibold">
+      <span className="shrink-0 rounded-full border border-amber-100 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
         Pending
       </span>
 
     </div>
 
-    <div className="flex gap-2 mt-3">
+    <div className="mt-4 flex gap-2">
 
       <button
         onClick={() =>
           onApprove(dealer._id)
         }
-        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition"
+        className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
       >
         <UserCheck className="h-4 w-4" />
         Approve
@@ -1044,7 +1093,7 @@ const DealerCard = ({
         onClick={() =>
           onDelete(dealer._id)
         }
-        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border border-slate-200 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-50 transition"
+        className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
       >
         <Trash2 className="h-4 w-4" />
         Delete
@@ -1060,13 +1109,13 @@ const PriorityItem = ({
   label,
   value,
 }) => (
-  <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-lg">
+  <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 transition-colors hover:bg-blue-50/40">
 
     <span className="text-sm text-slate-700">
       {label}
     </span>
 
-    <span className="font-semibold text-slate-900">
+    <span className="inline-flex min-w-9 items-center justify-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-semibold text-slate-900">
       {value}
     </span>
 
@@ -1081,17 +1130,19 @@ const EmptyState = ({
   compact = false,
 }) => (
   <div
-    className={`text-center ${
-      compact ? "py-8" : "py-12"
+    className={`mx-4 my-4 rounded-2xl bg-slate-50 px-5 text-center ${
+      compact ? "py-8" : "py-12 sm:py-16"
     }`}
   >
-    <AlertCircle className="h-12 w-12 text-slate-400 mx-auto mb-3" />
+    <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm">
+      <AlertCircle className="h-6 w-6 text-slate-400" />
+    </span>
 
-    <p className="text-slate-900 font-medium">
+    <p className="font-semibold text-slate-900">
       {title}
     </p>
 
-    <p className="text-sm text-slate-500 mt-1">
+    <p className="mt-1 text-sm leading-6 text-slate-500">
       {subtitle}
     </p>
   </div>
